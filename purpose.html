@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Choose Trip Purpose - MappingMates</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div class="form-container">
+    <h2>Select Trip Purpose</h2>
+    <p class="subtitle">Choose why you are travelling today (or explore attractions!)</p>
+
+    <div class="card-container">
+      <div class="card" style="background-image:url('images/work.jpg');" onclick="choosePurpose('Work')">
+        <h3>Work</h3>
+      </div>
+      <div class="card" style="background-image:url('images/education.jpg');" onclick="choosePurpose('Education')">
+        <h3>Education</h3>
+      </div>
+      <div class="card" style="background-image:url('images/shopping.jpg');" onclick="choosePurpose('Shopping')">
+        <h3>Shopping</h3>
+      </div>
+      <div class="card" style="background-image:url('images/leisure.jpg');" onclick="choosePurpose('Leisure')">
+        <h3>Leisure</h3>
+      </div>
+
+      <div class="card" style="background-image:url('images/kovalam.jpg');"
+        onclick="choosePurpose('Tourist - Kovalam')">
+        <h3>Kovalam</h3>
+      </div>
+      <div class="card" style="background-image:url('images/kochi.jpg');" onclick="choosePurpose('Tourist - Kochi')">
+        <h3>Kochi</h3>
+      </div>
+    </div>
+
+    <span class="skip" onclick="skipPurpose()">Skip for now</span>
+  </div>
+
+  <script>
+    function choosePurpose(purpose) {
+      localStorage.setItem("tripPurpose", purpose);
+      window.location.href = "start-trip.html";
+    }
+
+    function skipPurpose() {
+      localStorage.setItem("tripPurpose", "Skipped");
+      window.location.href = "start-trip.html";
+    }
+  </script>
+</body>
+
+</html>

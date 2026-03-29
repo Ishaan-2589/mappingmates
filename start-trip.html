@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Start Trip - MappingMates</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+</head>
+
+<body>
+    <div id="bg-map"></div>
+
+    <div class="form-container">
+        <h2 id="welcome"></h2>
+        <p class="subtitle">Welcome to MappingMates</p>
+
+        <div class="map-section">
+            <div id="map"></div>
+            <div class="map-overlay">
+                <p id="origin">Fetching location...</p>
+                <p id="startTime">Start Time: --:--</p>
+            </div>
+        </div>
+
+        <h3>Select Mode of Travel</h3>
+        <div class="modes">
+            <button class="mode-btn" onclick="setMode('Car')">
+                <i class="fas fa-car"></i> Car
+            </button>
+            <button class="mode-btn" onclick="setMode('Bus')">
+                <i class="fas fa-bus"></i> Bus
+            </button>
+            <button class="mode-btn" onclick="setMode('Auto')">
+                <i class="fas fa-taxi"></i> Auto
+            </button>
+            <button class="mode-btn" onclick="setMode('Bike')">
+                <i class="fas fa-motorcycle"></i> Bike
+            </button>
+            <button class="mode-btn" onclick="setMode('Cycle')">
+                <i class="fas fa-bicycle"></i> Cycle
+            </button>
+            <button class="mode-btn" onclick="setMode('Walk')">
+                <i class="fas fa-walking"></i> Walk
+            </button>
+        </div>
+
+        <button class="primary-btn start-btn" onclick="startTrip()">Start Trip</button>
+    </div>
+
+    <script>
+        // Retrieve username from localStorage and display it
+        const username = localStorage.getItem('username') || 'User';
+        document.getElementById('welcome').innerText = `Hello, ${username}`;
+
+        const tripData = {};
+        let selectedMode = null;
+
+        // Background map setup
+        const bgMap = L.map('bg-map', {
+            zoomControl: false,
+            attributionControl: false
+        }).setView([10.8505, 76.2711], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+
+        // Disable interactions so it's just a background
+        bgMap.dragging.disable();
+        bgMap.scrollWheelZoom.disable();
+        bgMap.doubleClickZoom.disable();
+        bgMap.boxZoom.disable();
+        bgMap.keyboard.disable();
+        bgMap.touchZoom.disable();
+
+        // Check if user location is available from the previous page
+        const savedLoc = localStorage.getItem("userLocation");
+        if (savedLoc) {
+            const {
+                lat,
+                lon
+            } = JSON.parse(savedLoc);
+            document.getElementById("origin").innerText = `Origin: ${lat}, ${lon}`;
+            tripData.origin = {
+                lat,
+                lon
+            };
+            bgMap.setView([lat, lon], 14); // center map
+        } else {
+            // Fallback: If no saved location, get current position
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    const lat = pos.coords.latitude.toFixed(5);
+                    const lon = pos.coords.longitude.toFixed(5);
+                    document.getElementById("origin").innerText = `Origin: ${lat}, ${lon}`;
+                    tripData.origin = {
+                        lat,
+                        lon
+                    };
+                    bgMap.setView([lat, lon], 14);
+                }, () => {
+                    document.getElementById("origin").innerText = "Location unavailable. Please allow permissions.";
+                });
+            } else {
+                document.getElementById("origin").innerText = "Geolocation not supported.";
+            }
+        }
+
+        // Set start time
+        const now = new Date();
+        document.getElementById("startTime").innerText =
+            "Start Time: " + now.toLocaleTimeString();
+        tripData.startTime = now.toISOString();
+
+        // Mode selection
+        function setMode(mode) {
+            selectedMode = mode;
+            alert("Mode selected: " + mode);
+        }
+
+        // Start trip
+        function startTrip() {
+            if (!selectedMode) {
+                alert("Please select a mode of travel!");
+                return;
+            }
+            tripData.mode = selectedMode;
+            localStorage.setItem("currentTrip", JSON.stringify(tripData));
+            window.location.href = "endtrip.html";
+        }
+    </script>
+</body>
+
+</html>

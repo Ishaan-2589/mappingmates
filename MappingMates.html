@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MappingMates Intro</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <meta name="theme-color" content="#007bff">
+
+</head>
+
+<body onclick="window.location.href='consent.html'">
+    <div id="bg-map"></div>
+
+    <div class="intro-container">
+        <div class="logo">natpac</div>
+
+        <div class="emblem">
+            <img src="images/icon-512px.jpg" alt="Emblem">
+        </div>
+
+        <h1 class="title">MappingMates</h1>
+        <p class="tagline">Turning trips into data magic</p>
+        <p class="tap-text">(Tap anywhere to continue)</p>
+    </div>
+    <script src="app.js"></script>
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("service-worker.js")
+                .then(() => console.log("✅ Service Worker Registered"));
+        }
+    </script>
+    <script>
+        // Background map setup
+        const bgMap = L.map('bg-map', { zoomControl: false, attributionControl: false }).setView([28.6139, 77.2090], 12);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+
+        // Disable interactions so it's just a background
+        bgMap.dragging.disable();
+        bgMap.scrollWheelZoom.disable();
+        bgMap.doubleClickZoom.disable();
+        bgMap.boxZoom.disable();
+        bgMap.keyboard.disable();
+        bgMap.touchZoom.disable();
+    </script>
+</body>
+
+</html>

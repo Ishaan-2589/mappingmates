@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Consent</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+</head>
+
+<body>
+    <div id="bg-map"></div>
+
+    <div class="consent-container">
+        <h2>Consent to Participate in Travel Data Collection</h2>
+        <p text-align="justify">
+            Thank you for using the Mapping Mates app developed by NATPAC.
+            We aim to collect accurate travel data to support better transportation planning.
+            Your participation is completely voluntary.
+        </p>
+
+        <p text-align="justify"><strong>We will collect the following data:</strong></p>
+        <ul>
+            <li>Trip origin and destination</li>
+            <li>Departure and arrival times</li>
+            <li>Mode of transport (e.g., car, bus, walk)</li>
+            <li>Accompanying travelers (optional)</li>
+            <li>GPS location during trips</li>
+        </ul>
+
+        <p text-align="justify">
+            Your data will be anonymized, securely stored, and used solely for transportation planning
+            and research by NATPAC. No personally identifiable information will be
+            shared with any third party without your explicit consent.
+        </p>
+        <form class="consent-form" onsubmit="handleConsent(event)">
+            <label class="checkbox-container">
+                <input type="checkbox" id="shareTripDetails" required />
+                I agree to share my trip details with NATPAC for research and planning.
+            </label>
+
+            <label class="checkbox-container">
+                <input type="checkbox" id="allowAppUse" required />
+                I allow the app to use my location, motion, and activity data.
+            </label>
+
+            <div class="actions">
+                <a href="#" class="privacy-link">Privacy Policy</a>
+                <button type="submit" class="continue-button">Continue</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        // Background map setup
+        const bgMap = L.map('bg-map', { zoomControl: false, attributionControl: false }).setView([28.6139, 77.2090], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+
+        // Disable interactions so it's just a background
+        bgMap.dragging.disable();
+        bgMap.scrollWheelZoom.disable();
+        bgMap.doubleClickZoom.disable();
+        bgMap.boxZoom.disable();
+        bgMap.keyboard.disable();
+        bgMap.touchZoom.disable();
+
+        // Handle consent + location
+        function handleConsent(event) {
+            event.preventDefault();
+
+            if (document.getElementById("shareTripDetails").checked && document.getElementById("allowAppUse").checked) {
+                localStorage.setItem("consentGiven", "true");
+
+                // Request location immediately
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                            const lat = pos.coords.latitude.toFixed(5);
+                            const lon = pos.coords.longitude.toFixed(5);
+                            localStorage.setItem("userLocation", JSON.stringify({ lat, lon }));
+                            alert("Consent accepted & location captured successfully!");
+                            window.location.href = "account.html";
+                        },
+                        () => {
+                            alert("Location permission denied. Some features may not work.");
+                            window.location.href = "account.html";
+                        }
+                    );
+                } else {
+                    alert("Geolocation not supported.");
+                    window.location.href = "account.html";
+                }
+            } else {
+                alert("You must agree to both conditions to continue.");
+            }
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        /* CSS for the custom centered notification */
+        #toast-notification {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 20px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 18px;
+            opacity: 0;
+            transition: visibility 0.4s, opacity 0.4s ease-in-out;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        #toast-notification.show {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="bg-map"></div>
+
+    <div class="form-container">
+        <h2>Login To Your Account</h2>
+        <p class="subtitle">Welcome back! Please enter your details to start the journey</p>
+
+        <form class="login-form" onsubmit="goToHomePage(event)" method="post">
+            <input type="tel" placeholder="Phone number" name="phone" required pattern="[0-9]{10}" maxlength="10"
+                title="Phone number must be exactly 10 digits (0-9)." />
+            <input type="password" placeholder="Password" name="password" required minlength="8" maxlength="64" />
+
+            <div class="login-options">
+                <label class="remember">
+                    <input type="checkbox" /> Remember me for 30 days
+                </label>
+                <a href="#" class="forgot-link">Forgot password?</a>
+            </div>
+
+            <button type="submit" class="primary-btn">Sign in Now</button>
+        </form>
+
+        <div class="divider">or</div>
+
+        <button class="social-btn google">
+            <img src="images/google.png" alt="Google" /> Sign in with Google
+        </button>
+
+        <button class="social-btn apple">
+            <img src="images/apple.png" alt="Apple" /> Sign in with Apple
+        </button>
+
+        <p class="footer-text">
+            Don’t have an account? <a href="account.html">Sign up</a>
+        </p>
+    </div>
+
+    <div id="toast-notification"></div>
+
+    <script>
+        // Background map setup
+        const bgMap = L.map('bg-map', { zoomControl: false, attributionControl: false }).setView([28.6139, 77.2090], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+        bgMap.dragging.disable();
+        bgMap.scrollWheelZoom.disable();
+        bgMap.doubleClickZoom.disable();
+        bgMap.boxZoom.disable();
+        bgMap.keyboard.disable();
+        bgMap.touchZoom.disable();
+
+        // --- MODIFIED SCRIPT ---
+
+        // Function to show the custom notification
+        function showToast(message) {
+            const toast = document.getElementById("toast-notification");
+            toast.textContent = message;
+            toast.className = "show";
+            toast.style.backgroundColor = "#4CAF50"; // Green for success
+
+            setTimeout(function () {
+                toast.className = toast.className.replace("show", "");
+            }, 3000);
+        }
+
+        function goToHomePage(e) {
+            e.preventDefault(); // Stop the form from refreshing the page
+
+            // (In a real app, you'd validate the phone/password here)
+
+            showToast("Login successful!");
+
+            // Redirect to the homepage after giving the user time to see the message
+            setTimeout(() => {
+                window.location.href = "homepage.html";
+            }, 500); // 0.5 seconds delay
+        }
+    </script>
+</body>
+
+</html>
