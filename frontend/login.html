@@ -27,7 +27,7 @@
             font-size: 18px;
             opacity: 0;
             transition: visibility 0.4s, opacity 0.4s ease-in-out;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
         }
 
         #toast-notification.show {
@@ -45,8 +45,7 @@
         <p class="subtitle">Welcome back! Please enter your details to start the journey</p>
 
         <form class="login-form" onsubmit="goToHomePage(event)" method="post">
-            <input type="tel" placeholder="Phone number" name="phone" required pattern="[0-9]{10}" maxlength="10"
-                title="Phone number must be exactly 10 digits (0-9)." />
+            <input type="tel" placeholder="Phone number" name="phone" required pattern="[0-9]{10}" maxlength="10" title="Phone number must be exactly 10 digits (0-9)." />
             <input type="password" placeholder="Password" name="password" required minlength="8" maxlength="64" />
 
             <div class="login-options">
@@ -96,16 +95,16 @@
             toast.className = "show";
             toast.style.backgroundColor = "#4CAF50"; // Green for success
 
-            setTimeout(function () {
+            setTimeout(function() {
                 toast.className = toast.className.replace("show", "");
             }, 3000);
         }
 
         function goToHomePage(e) {
             e.preventDefault(); // Stop the form from refreshing the page
-
+            
             // (In a real app, you'd validate the phone/password here)
-
+            
             showToast("Login successful!");
 
             // Redirect to the homepage after giving the user time to see the message

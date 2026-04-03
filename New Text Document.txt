@@ -1,0 +1,231 @@
+That's the ultimate goal of a successful integration platform: enabling the service!
+
+You have identified the ideal path for cost capture: Integrating with or simulating external booking/payment systems. This eliminates user effort completely, making the data highly reliable.
+
+For your prototype, since we cannot integrate with live external systems (like a real Metro booking API or a ride-share platform), we will simulate this booking and automatic cost calculation process.
+
+The key is to give the user the choice between their Private Vehicle (where cost is estimated) and Public Transport/Ride-Share (where cost is automatically calculated based on a simulated booking fare).
+
+Automated Cost Calculation Strategy (Revised)
+We will update the start-trip(n).html mode selection and calculation logic:
+
+Add Booking Simulation: When a user selects a Public Mode (Bus, Metro, Auto), the app will simulate a booking, generate a random (but plausible) fare, and save this fare to tripData.cost.
+
+Private Vehicle Estimation (Fallback): If the user selects a Private Mode (Car, Bike, Cycle), the previous distance-based calculation remains the fallback.
+
+Cost is Finalized on Start: The tripData.cost is now determined upfront (or confirmed as ₹0) on the starting page, simplifying the endtrip.html file completely.
+
+1. Update start-trip(n).html (Simulated Booking & Cost Capture)
+We will modify setMode() to calculate and display the immediate cost for public modes.
+
+HTML
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- ... (rest of head content) ... -->
+    <style>
+        /* ... (existing styles) ... */
+        /* Ensure the mode buttons provide feedback on fare */
+        .mode-btn { position: relative; }
+        .fare-estimate { 
+            position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%);
+            font-size: 0.7em; color: #28a745; font-weight: bold; white-space: nowrap; 
+        }
+    </style>
+</head>
+<body>
+    <div id="bg-map"></div>
+    <div class="form-container">
+        <h2 id="welcome"></h2>
+        <p class="subtitle">Welcome to MappingMates</p>
+        <p id="origin">Origin: Kochi</p>
+        <p id="startTime">Start Time: --:--</p>
+        <p id="travelTime" style="font-weight: bold; color: #007bff;">Travel Time: --</p>
+        
+        <!-- NEW: Display Cost Estimate Here -->
+        <p id="costDisplay" style="font-weight: bold; color: #dc3545; margin-bottom: 20px;">Cost: ₹ --</p>
+
+        <!-- ... (map, POI, purpose blocks remain) ... -->
+
+        <h3>Select Mode of Travel</h3>
+        <div class="modes">
+            <!-- Ensure mode buttons have space for the cost hint -->
+            <button class="mode-btn" onclick="setMode('Car', this)"><i class="fas fa-car"></i> Car</button>
+            <button class="mode-btn" onclick="setMode('Bus', this)"><i class="fas fa-bus"></i> Bus</button>
+            <button class="mode-btn" onclick="setMode('Metro', this)"><i class="fas fa-train"></i> Metro</button>
+            <button class="mode-btn" onclick="setMode('Auto', this)"><i class="fas fa-taxi"></i> Auto</button>
+            <button class="mode-btn" onclick="setMode('Bike', this)"><i class="fas fa-motorcycle"></i> Bike</button>
+            <button class="mode-btn" onclick="setMode('Cycle', this)"><i class="fas fa-bicycle"></i> Cycle</button>
+        </div>
+        
+        <!-- ... (frequency and start button) ... -->
+    </div>
+    <div id="toast-notification"></div>
+
+    <script>
+        // ... (existing constants) ...
+        const PROTOTYPE_TRIP_DISTANCE_KM = 210; // Estimated road distance in KM
+        
+        // Simulating the actual fare/cost capture system
+        const FARE_RANGES_INR = {
+            Car: { min: 900, max: 1200, type: 'Private (Estimated)' }, 
+            Bike: { min: 300, max: 500, type: 'Private (Estimated)' },
+            Auto: { min: 700, max: 1000, type: 'Ride-Share/Auto (Simulated Fare)' },
+            Bus: { min: 200, max: 350, type: 'Public Transport (Simulated Fare)' },
+            Metro: { min: 300, max: 400, type: 'Public Transport (Simulated Fare)' },
+            Cycle: { min: 0, max: 0, type: 'Free' },
+            Walk: { min: 0, max: 0, type: 'Free' }
+        };
+
+        // ... (existing variable declarations) ...
+
+        function calculateDistance(mode) {
+            let distance = PROTOTYPE_TRIP_DISTANCE_KM;
+            if (mode === 'Cycle') {
+                distance = PROTOTYPE_TRIP_DISTANCE_KM * 1.1;
+            }
+            return parseFloat(distance.toFixed(2));
+        }
+
+        // --- NEW/MODIFIED: setMode now captures cost ---
+        async function setMode(mode, element) {
+            selectedMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.removeChild(btn.querySelector('.fare-estimate'))
+            });
+            element.classList.add('active');
+
+            // --- Cost Calculation ---
+            let cost = 0;
+            const fareRange = FARE_RANGES_INR[mode];
+            
+            if (fareRange.type.includes('Simulated Fare')) {
+                // Simulate booking cost (Auto, Bus, Metro)
+                cost = Math.floor(Math.random() * (fareRange.max - fareRange.min + 1) + fareRange.min);
+            } else if (fareRange.type.includes('Private')) {
+                // Estimate based on distance * estimated cost per KM
+                const distance = calculateDistance(mode);
+                const estimatedCostPerKm = mode === 'Car' ? 5.0 : 2.0; 
+                cost = distance * estimatedCostPerKm;
+            }
+            
+            // Display cost and hint on the button
+            const costHint = document.createElement('span');
+            costHint.className = 'fare-estimate';
+            costHint.textContent = cost > 0 ? `Cost: ₹${cost.toFixed(0)}` : 'Free';
+            element.appendChild(costHint);
+            
+            document.getElementById('costDisplay').innerText = `Cost: ₹${cost.toFixed(2)}`;
+            tripData.cost = parseFloat(cost.toFixed(2));
+            tripData.costMethod = fareRange.type;
+
+            // --- Time and Route Calculation (Existing Logic) ---
+            // ... (time and route logic remains) ...
+        }
+        
+        // ... (rest of the script) ...
+
+        function startTrip() { 
+            if (!selectedMode) { 
+                showToast("Please select a travel mode first!", true); 
+                return; 
+            } 
+            
+            const routeData = routeCoordinates[selectedMode] || routeCoordinates['Car'];
+
+            // Ensure cost, distance, and method are captured from the setMode function
+            if (tripData.cost === undefined) { 
+                // Fallback in case setMode wasn't manually triggered (shouldn't happen with init)
+                setMode(selectedMode, document.querySelector('.mode-btn.active'));
+            }
+
+            tripData.mode = selectedMode;
+            tripData.purpose = selectedPurpose; 
+            tripData.frequency = getFrequency() || 'Not Specified'; 
+            tripData.route = routeData;
+            tripData.distanceKM = calculateDistance(selectedMode); 
+
+            localStorage.setItem("currentTrip", JSON.stringify(tripData)); 
+            
+            window.location.href = "companion.html"; 
+        }
+        // ... (rest of script) ...
+    </script>
+</body>
+</html>
+2. Update endtrip.html (Cost Input Removal)
+We remove all manual cost input elements and associated validation logic, simplifying the page entirely.
+
+HTML
+
+<!DOCTYPE html>
+<html lang="en">
+<!-- ... (rest of head content) ... -->
+
+<body>
+    <div id="bg-map"></div>
+
+    <div class="form-container">
+        <h2>End Trip</h2>
+        <p class="subtitle">Please confirm the trip details and save</p>
+
+        <div class="trip-summary">
+            <!-- ... (existing summary display) ... -->
+            <p id="stop-summary" style="font-weight: bold; color: #f0ad4e;">Stops Recorded: --</p>
+            <p id="frequency-display">Frequency: --</p>
+            <!-- NEW: Display final cost & capture method from start-trip(n).html -->
+            <p id="cost-incurred-display" style="font-weight: bold; color: #dc3545;">Cost: ₹ --</p>
+            <p id="cost-method-display" style="font-size: 0.9em; color: #666; margin-top: 5px;">Method: --</p>
+        </div>
+
+        <!-- REMOVED: Manual Cost Input Field -->
+        <!-- REMOVED: H3 for Cost Incurred -->
+
+        <button onclick="saveTrip()" class="save-btn">Save Trip</button>
+    </div>
+    
+    <div id="toast-notification"></div>
+
+    <script>
+        // ... (existing constants and variable declarations) ...
+        let tripData = JSON.parse(localStorage.getItem("currentTrip")) || { stops: [] };
+        tripData.stops = tripData.stops || []; 
+
+        // ... (Toast and Map setup functions) ...
+
+        // Fill in saved trip details
+        document.getElementById("origin").innerText = "Origin: Kochi";
+        document.getElementById("startTime").innerText = "Start Time: " +
+            (tripData.startTime ? new Date(tripData.startTime).toLocaleTimeString() : "--");
+        document.getElementById("mode").innerText = "Mode: " + (tripData.mode || "--");
+        document.getElementById("destination").innerText = `Destination: ${DESTINATION_NAME} (${PROTOTYPE_DESTINATION_LAT}, ${PROTOTYPE_DESTINATION_LON})`;
+        document.getElementById("purpose").innerText = "Purpose: " + (tripData.purpose || "Not Specified");
+        
+        const companions = JSON.parse(localStorage.getItem("companions")) || [];
+        document.getElementById("companions-count").innerText = "Companions: " + (companions.length > 0 ? companions.length : "None");
+        
+        document.getElementById("stop-summary").innerText = `Stops Recorded: ${tripData.stops.length}`;
+        document.getElementById("frequency-display").innerText = "Frequency: " + (tripData.frequency || "Not Specified");
+        
+        // NEW: Display pre-calculated cost and method
+        document.getElementById("cost-incurred-display").innerText = 
+            `Cost: ₹${tripData.cost !== undefined ? tripData.cost.toFixed(2) : 'N/A'}`;
+        document.getElementById("cost-method-display").innerText = 
+            `Method: ${tripData.costMethod || 'N/A'}`;
+
+
+        // Finalize Destination and End Time
+        tripData.destination = { lat: PROTOTYPE_DESTINATION_LAT, lon: PROTOTYPE_DESTINATION_LON, name: DESTINATION_NAME };
+        const now = new Date();
+        document.getElementById("endTime").innerText = "End Time: " + now.toLocaleTimeString();
+        tripData.endTime = now.toISOString();
+
+        // Save Trip and redirect to Summary
+        function saveTrip() {
+            // ... (existing save logic remains, simplified by cost being ready) ...
+        }
+    </script>
+</body>
+</html>

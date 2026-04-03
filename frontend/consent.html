@@ -9,6 +9,34 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        /* --- MODIFIED CSS FOR THE NOTIFICATION --- */
+        #toast-notification {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 20px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            /* This is the key for perfect centering */
+            font-size: 18px;
+            opacity: 0;
+            transition: visibility 0.4s, opacity 0.4s ease-in-out;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            /* Added a subtle shadow */
+        }
+
+        #toast-notification.show {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
 </head>
 
 <body>
@@ -22,7 +50,7 @@
             Your participation is completely voluntary.
         </p>
 
-        <p text-align="justify"><strong>We will collect the following data:</strong></p>
+        <p text-align="justify"><strong>We may collect the following data:</strong></p>
         <ul>
             <li>Trip origin and destination</li>
             <li>Departure and arrival times</li>
@@ -54,6 +82,8 @@
         </form>
     </div>
 
+    <div id="toast-notification"></div>
+
     <script>
         // Background map setup
         const bgMap = L.map('bg-map', { zoomControl: false, attributionControl: false }).setView([28.6139, 77.2090], 12);
@@ -67,34 +97,51 @@
         bgMap.keyboard.disable();
         bgMap.touchZoom.disable();
 
-        // Handle consent + location
+        // Function to show the custom notification
+        function showToast(message, isError = false) {
+            const toast = document.getElementById("toast-notification");
+            toast.textContent = message;
+            toast.className = "show";
+            // Set color based on message type
+            toast.style.backgroundColor = isError ? "#d9534f" : "#4CAF50"; // Red for error, Green for success
+
+            // After 3 seconds, fade it out and then redirect if needed
+            setTimeout(function () {
+                toast.className = toast.className.replace("show", "");
+            }, 3000);
+        }
+
+
+        // Modified function to use showToast() instead of alert()
         function handleConsent(event) {
             event.preventDefault();
 
             if (document.getElementById("shareTripDetails").checked && document.getElementById("allowAppUse").checked) {
                 localStorage.setItem("consentGiven", "true");
 
-                // Request location immediately
                 if (navigator.geolocation) {
                     navigator.geolocation.getCurrentPosition(
                         (pos) => {
                             const lat = pos.coords.latitude.toFixed(5);
                             const lon = pos.coords.longitude.toFixed(5);
                             localStorage.setItem("userLocation", JSON.stringify({ lat, lon }));
-                            alert("Consent accepted & location captured successfully!");
-                            window.location.href = "account.html";
+
+                            showToast("Consent accepted & location captured!");
+                            // Redirect after the notification has been visible for a bit
+                            setTimeout(() => { window.location.href = "account.html"; }, 1500);
                         },
                         () => {
-                            alert("Location permission denied. Some features may not work.");
-                            window.location.href = "account.html";
+                            showToast("Location permission denied.", true);
+                            // Still redirect so user can proceed
+                            setTimeout(() => { window.location.href = "account.html"; }, 1500);
                         }
                     );
                 } else {
-                    alert("Geolocation not supported.");
-                    window.location.href = "account.html";
+                    showToast("Geolocation not supported.", true);
+                    setTimeout(() => { window.location.href = "account.html"; }, 1500);
                 }
             } else {
-                alert("You must agree to both conditions to continue.");
+                showToast("You must agree to both conditions to continue.", true);
             }
         }
     </script>

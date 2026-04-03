@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MappingMates - Trip Summary</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    /* basic style for readability */
+    .trip-summary-card {
+      border: 1px solid #ccc;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      background-color: #f9f9f9;
+      position: relative;
+      z-index: 2;
+    }
+
+    .trip-summary-card p {
+      margin: 5px 0;
+    }
+
+    .trip-summary-card strong {
+      color: #007bff;
+    }
+
+    /* --- Map style remains clean for style.css to handle blur --- */
+    #bg-map {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .consent-container {
+      position: relative;
+      z-index: 3;
+    }
+
+    /* Toast Notification Styles */
+    #toast-notification {
+      visibility: hidden;
+      min-width: 250px;
+      background-color: #333;
+      color: #fff;
+      text-align: center;
+      border-radius: 8px;
+      padding: 20px;
+      position: fixed;
+      z-index: 1000;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 18px;
+      opacity: 0;
+      transition: visibility 0.4s, opacity 0.4s ease-in-out;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+    }
+
+    #toast-notification.show {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    /* Highlight for Personal Report */
+    .personal-report {
+      padding: 15px;
+      background-color: #e6f3ff;
+      border-left: 5px solid #007bff;
+      margin-top: 15px;
+      border-radius: 4px;
+    }
+  </style>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+</head>
+
+<body>
+
+  <div id="bg-map"></div>
+
+  <div class="consent-container">
+    <h2>✅ Trip Completed & Saved!</h2>
+    <p class="subtitle">Here is a summary of the data collected.</p>
+
+    <div id="summary" class="trip-summary-card"></div>
+
+    <div class="actions">
+      <button type="button" class="continue-button" style="background-color: #dc3545;" onclick="saveSummaryAsPdf()">
+        💾 Save Summary as PDF
+      </button>
+      <button type="button" class="continue-button" onclick="finishTrip()">Back to Home</button>
+    </div>
+  </div>
+
+  <div id="toast-notification"></div>
+
+  <script>
+    // --- Background Map Setup (omitted for brevity) ---
+    const bgMap = L.map('bg-map', {
+      zoomControl: false,
+      attributionControl: false
+    }).setView([10.8505, 76.2711], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+    bgMap.dragging.disable();
+    bgMap.scrollWheelZoom.disable();
+    bgMap.doubleClickZoom.disable();
+    bgMap.boxZoom.disable();
+    bgMap.keyboard.disable();
+    bgMap.touchZoom.disable();
+    // --------------------------------------------------
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById("toast-notification");
+      if (toast) {
+        toast.textContent = message;
+        toast.className = "show";
+        toast.style.backgroundColor = isError ? "#f44336" : "#4CAF50";
+        setTimeout(() => {
+          toast.className = toast.className.replace("show", "");
+        }, 2000);
+      }
+    }
+
+    function loadSummary() {
+      const trip = JSON.parse(localStorage.getItem("finalTripSummary"));
+
+      if (!trip) {
+        document.getElementById("summary").innerHTML = "<p>No trip data found. Please start a new trip.</p>";
+        return;
+      }
+
+      const stops = trip.stops || [];
+      const stopsCount = stops.length;
+      const formatTime = (isoString) => new Date(isoString).toLocaleTimeString();
+
+      // LOGIC FOR PERSONAL REPORT: Calculate User's Visits to this Destination
+      const allTrips = JSON.parse(localStorage.getItem("allTrips")) || [];
+      const currentDestinationName = trip.destination?.name || 'Vizhinjam Lighthouse';
+
+      let visitsToDestination = 0;
+      allTrips.forEach(t => {
+        // Check if destination name matches (anonymization doesn't affect this local check)
+        if (t.destination && t.destination.name === currentDestinationName) {
+          visitsToDestination++;
+        }
+      });
+      // Subtract 1 since the current trip is counted in allTrips
+      const totalPastVisits = Math.max(0, visitsToDestination - 1);
+
+      // --- Start HTML Generation ---
+
+      let html = `
+        <p><strong>Origin:</strong> Kochi</p>
+        <p><strong>Destination:</strong> ${currentDestinationName}</p>
+        <hr>
+        
+        <div class="personal-report">
+            <strong>📊 Your Personal Report</strong>
+            <p>You have visited ${currentDestinationName} <strong>${totalPastVisits} time${totalPastVisits !== 1 ? 's' : ''}</strong> before this journey.</p>
+        </div>
+        <hr>
+
+        <p><strong>Mode:</strong> ${trip.mode || "Not selected"}</p>
+        <p><strong>Purpose:</strong> ${trip.purpose || "Not Specified"}</p>
+        
+        <!-- Clarified Label -->
+        <p style="font-weight: bold; color: #007bff;"><strong>Trip Frequency (Survey Input):</strong> ${trip.frequency || 'N/A'}</p>
+        
+        <p style="font-weight: bold; color: #dc3545;"><strong>Cost Incurred:</strong> ₹${trip.cost !== undefined ? trip.cost.toFixed(2) : 'N/A'}</p>
+        <hr>
+        <p><strong>Start Time:</strong> ${formatTime(trip.startTime)}</p>
+        <p><strong>End Time:</strong> ${formatTime(trip.endTime)}</p>
+        <hr>
+        
+        <h3>📍 Stop Summary (${stopsCount} Stops):</h3>
+      `;
+
+      if (stopsCount > 0) {
+        stops.forEach((s, index) => {
+          html += `<p style="margin-left: 10px;"><strong>Stop ${index + 1}:</strong> ${s.purpose} (Duration: ${s.duration} min)</p>`;
+        });
+      } else {
+        html += "<p>No stops were recorded during this trip.</p>";
+      }
+
+      html += `<h3>👥 Companions:</h3>`;
+
+      if (trip.companions && trip.companions.length > 0) {
+        trip.companions.forEach((c) => {
+          html += `<p>👤 <strong>${c.name}</strong> (${c.relationship}, ${c.age}) - Full trip: ${c.fulltrip}</p>`;
+        });
+      } else {
+        html += "<p>No companions recorded.</p>";
+      }
+
+      document.getElementById("summary").innerHTML = html;
+    }
+
+    function saveSummaryAsPdf() {
+      showToast("PDF Generation is a PROTOTYPE FEATURE. Simulating download...");
+    }
+
+    function finishTrip() {
+      localStorage.removeItem("finalTripSummary");
+      window.location.href = "homepage.html";
+    }
+
+    loadSummary();
+  </script>
+</body>
+
+</html>

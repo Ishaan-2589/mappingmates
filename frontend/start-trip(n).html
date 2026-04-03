@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Start Trip - MappingMates</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        /* ... (existing styles) ... */
+        #toast-notification {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 20px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 18px;
+            opacity: 0;
+            transition: visibility 0.4s, opacity 0.4s ease-in-out;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        #toast-notification.show {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .mode-btn.active {
+            background-color: #007bff;
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .purpose-btn.active {
+            /* New style for purpose buttons */
+            background-color: #ffc107;
+            color: #333;
+            border-color: #ffc107;
+        }
+
+        .section-title-small {
+            font-size: 1em;
+            color: #555;
+            text-align: left;
+            margin: 20px 0 10px 0;
+            font-weight: 600;
+        }
+
+        .poi-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .poi-btn {
+            background-color: #f0f0f0;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            padding: 8px 15px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .poi-btn.active {
+            background-color: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+
+        @keyframes marker-pop-in {
+            from {
+                opacity: 0;
+                transform: scale(0.3);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .animated-marker {
+            animation: marker-pop-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .purpose-modes {
+            /* New container style */
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-around;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .purpose-btn {
+            /* New button style */
+            flex-grow: 1;
+            padding: 10px 5px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            background: #fff;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .purpose-btn i {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 1.2em;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="bg-map"></div>
+    <div class="form-container">
+        <h2 id="welcome"></h2>
+        <p class="subtitle">Welcome to MappingMates</p>
+        <p id="origin">Origin: Kochi</p>
+        <p id="startTime">Start Time: --:--</p>
+        <p id="travelTime" style="font-weight: bold; color: #007bff;">Travel Time: --</p>
+
+        <div class="map-section">
+            <div id="map" onclick="expandMap()"></div>
+            <div class="map-overlay">
+                <button id="closeMapBtn" style="display:none;" onclick="closeMap()">✖</button>
+            </div>
+        </div>
+
+        <h3 class="section-title-small">Show on Map:</h3>
+        <div class="poi-filters">
+            <button class="poi-btn active" onclick="toggleLayer('hotel', this)">🏨 Hotels</button>
+            <button class="poi-btn active" onclick="toggleLayer('restaurant', this)">🍴 Restaurants</button>
+            <button class="poi-btn" onclick="toggleLayer('fuel', this)">⛽ Petrol Pumps</button>
+            <button class="poi-btn" onclick="toggleLayer('toilets', this)">🚻 Washrooms</button>
+        </div>
+
+        <h3>Select Mode of Travel</h3>
+        <div class="modes">
+            <button class="mode-btn" onclick="setMode('Car', this)"><i class="fas fa-car"></i> Car</button>
+            <button class="mode-btn" onclick="setMode('Bus', this)"><i class="fas fa-bus"></i> Bus</button>
+            <button class="mode-btn" onclick="setMode('Metro', this)"><i class="fas fa-train"></i> Metro</button>
+            <button class="mode-btn" onclick="setMode('Taxi', this)"><i class="fas fa-taxi"></i> Taxi</button>
+            <button class="mode-btn" onclick="setMode('Bike', this)"><i class="fas fa-motorcycle"></i> Bike</button>
+            <button class="mode-btn" onclick="setMode('Cycle', this)"><i class="fas fa-bicycle"></i> Cycle</button>
+        </div>
+
+        <h3 class="section-title-small">Purpose of Trip (Optional)</h3>
+        <div class="purpose-modes">
+            <button class="purpose-btn" onclick="setPurpose('Work', this)">
+                <i class="fas fa-briefcase"></i> Work
+            </button>
+            <button class="purpose-btn" onclick="setPurpose('Education', this)">
+                <i class="fas fa-graduation-cap"></i> Education
+            </button>
+            <button class="purpose-btn" onclick="setPurpose('Shopping', this)">
+                <i class="fas fa-shopping-cart"></i> Shopping
+            </button>
+            <button class="purpose-btn" onclick="setPurpose('Leisure', this)">
+                <i class="fas fa-umbrella-beach"></i> Leisure
+            </button>
+            <button class="purpose-btn" onclick="setPurpose('Other', this)">
+                <i class="fas fa-question-circle"></i> Other
+            </button>
+        </div>
+        <button class="primary-btn start-btn" onclick="startTrip()">Start Trip</button>
+    </div>
+    <div id="toast-notification"></div>
+
+    <script>
+        const PROTOTYPE_ORIGIN_LAT = 9.9312;
+        const PROTOTYPE_ORIGIN_LON = 76.2673;
+        const DESTINATION_LAT = 8.3855;
+        const DESTINATION_LON = 77.0125;
+
+        const username = localStorage.getItem('username') || 'User';
+        document.getElementById('welcome').innerText = `Hello, ${username}`;
+        const tripData = {};
+        let selectedMode = null;
+        let selectedPurpose = null; // Track selected purpose
+        let currentRouteLayer = null;
+
+        // ... (Map setup code remains the same) ...
+
+        const bgMap = L.map('bg-map', { zoomControl: false, attributionControl: false }).setView([10.8505, 76.2711], 8);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+        bgMap.dragging.disable(); bgMap.scrollWheelZoom.disable(); bgMap.doubleClickZoom.disable();
+        bgMap.boxZoom.disable(); bgMap.keyboard.disable(); bgMap.touchZoom.disable();
+
+        const tripMap = L.map('map').setView([9.5, 76.8], 8);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(tripMap);
+
+        document.getElementById("origin").innerText = `Origin: Kochi`;
+        tripData.origin = { lat: PROTOTYPE_ORIGIN_LAT, lon: PROTOTYPE_ORIGIN_LON };
+        L.marker([PROTOTYPE_ORIGIN_LAT, PROTOTYPE_ORIGIN_LON]).addTo(tripMap).bindPopup("<b>Starting Point (Kochi)</b>");
+        L.marker([DESTINATION_LAT, DESTINATION_LON]).addTo(tripMap).bindPopup("<b>Destination (Vizhinjam Lighthouse)</b>");
+
+        const now = new Date();
+        document.getElementById("startTime").innerText = "Start Time: " + now.toLocaleTimeString();
+        tripData.startTime = now.toISOString();
+
+        const mainHighwayRoute = [[9.9312, 76.2673], [9.843, 76.342], [9.752, 76.418], [9.661, 76.494], [9.57, 76.57], [9.479, 76.646], [9.388, 76.722], [9.297, 76.798], [9.206, 76.874], [9.115, 76.95], [9.024, 77.026], [8.933, 77.102], [8.842, 77.178], [8.751, 77.254], [8.66, 77.33], [8.569, 77.406], [8.478, 77.482], [8.387, 77.558], [8.3855, 77.0125]];
+        const correctedCycleRoute = [
+            [9.9312, 76.2673],  // Kochi Start
+            [9.75, 76.35],      // Moving inland from Kochi
+            [9.50, 76.50],      // Inland section
+            [9.25, 76.70],      // Inland section
+            [9.00, 76.90],      // Inland section
+            [8.75, 77.10],      // Approaching Trivandrum
+            [8.50, 77.20],      // Approaching destination area
+            [8.3855, 77.0125]   // Vizhinjam Lighthouse End
+        ];
+        const straightRoute = [[9.9312, 76.2673], [9.5, 76.5], [9.0, 76.8], [8.5, 77.0], [8.3855, 77.0125]];
+
+        const routeCoordinates = {
+            Car: mainHighwayRoute, Bus: mainHighwayRoute, Taxi: mainHighwayRoute,
+            Bike: mainHighwayRoute, Metro: straightRoute, Cycle: correctedCycleRoute
+        };
+        const allPoiData = [
+            { name: "Grand Hyatt Kochi", lat: 9.9806, lon: 76.3075, category: "hotel" }, { name: "Marari Beach Resort, Alleppey", lat: 9.5898, lon: 76.3010, category: "hotel" }, { name: "The Raviz Resort and Spa, Kollam", lat: 8.8916, lon: 76.6033, category: "hotel" }, { name: "The Leela Kovalam, Trivandrum", lat: 8.4233, lon: 76.9749, category: "hotel" }, { name: "Paragon Restaurant, Kochi", lat: 10.0264, lon: 76.3082, category: "restaurant" }, { name: "Halais Restaurant, Alappuzha", lat: 9.4972, lon: 76.3315, category: "restaurant" }, { name: "Villa Maya, Trivandrum", lat: 8.4842, lon: 76.9405, category: "restaurant" }, { name: "Indian Oil Petrol Pump, Aroor", lat: 9.8732, lon: 76.3195, category: "fuel" }, { name: "BPCL Petrol Pump, Kollam", lat: 8.899, lon: 76.6098, category: "fuel" }, { name: "Public Toilet, Alappuzha Beach", lat: 9.4950, lon: 76.3218, category: "toilets" }, { name: "Comfort Station, Trivandrum", lat: 8.5001, lon: 76.9500, category: "toilets" }
+        ];
+
+        function createPoiIcon(icon, color) { return L.divIcon({ html: `<i class="fas ${icon}" style="color: ${color}; font-size: 24px;"></i>`, className: 'custom-div-icon animated-marker', iconSize: [30, 42], iconAnchor: [15, 42] }); }
+        const poiIcons = { hotel: createPoiIcon('fa-hotel', '#D63230'), restaurant: createPoiIcon('fa-utensils', '#007A33'), fuel: createPoiIcon('fa-gas-pump', '#003366'), toilets: createPoiIcon('fa-restroom', '#5D3A9B') };
+        const poiLayers = { hotel: L.layerGroup(), restaurant: L.layerGroup(), fuel: L.layerGroup(), toilets: L.layerGroup() };
+
+        function formatDuration(seconds) {
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            return `${hours} hours ${minutes} minutes`;
+        }
+
+        async function setMode(mode, element) {
+            selectedMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+
+            if (currentRouteLayer) tripMap.removeLayer(currentRouteLayer);
+            let routeData = routeCoordinates[mode] || routeCoordinates['Car'];
+            let routeColor = (mode === 'Cycle') ? '#28a745' : '#007bff';
+            if (mode === 'Metro') routeColor = '#dc3545';
+            currentRouteLayer = L.polyline(routeData, { color: routeColor, weight: 5, opacity: 0.8 }).addTo(tripMap);
+            tripMap.fitBounds(currentRouteLayer.getBounds());
+
+            const travelTimeElement = document.getElementById('travelTime');
+            travelTimeElement.innerText = "Travel Time: Calculating...";
+
+            const osrmProfile = (mode === 'Cycle') ? 'biking' : 'driving';
+            const url = `https://router.project-osrm.org/route/v1/${osrmProfile}/${PROTOTYPE_ORIGIN_LON},${PROTOTYPE_ORIGIN_LAT};${DESTINATION_LON},${DESTINATION_LAT}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                if (data.routes && data.routes[0]) {
+                    let baseDuration = data.routes[0].duration;
+                    let finalDuration = baseDuration;
+
+                    const multipliers = {
+                        Bus: 1.4,
+                        Taxi: 1.2,
+                        Bike: 0.85,
+                        Metro: 1.3
+                    };
+
+                    if (multipliers[mode]) {
+                        finalDuration = baseDuration * multipliers[mode];
+                    }
+
+                    travelTimeElement.innerText = `Travel Time: ~ ${formatDuration(finalDuration)}`;
+                } else {
+                    travelTimeElement.innerText = "Travel Time: Not available";
+                }
+            } catch (error) {
+                console.error("Could not fetch travel time:", error);
+                travelTimeElement.innerText = "Travel Time: Not available";
+            }
+        }
+
+        // NEW FUNCTION: Set purpose
+        function setPurpose(purpose, element) {
+            selectedPurpose = purpose;
+            document.querySelectorAll('.purpose-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+        }
+
+        function toggleLayer(category, btn) { btn.classList.toggle('active'); if (tripMap.hasLayer(poiLayers[category])) { tripMap.removeLayer(poiLayers[category]); } else { tripMap.addLayer(poiLayers[category]); } }
+
+        (function init() {
+            allPoiData.forEach(poi => { if (poiLayers[poi.category]) { L.marker([poi.lat, poi.lon], { icon: poiIcons[poi.category] }).bindPopup(poi.name).addTo(poiLayers[poi.category]); } });
+            document.querySelectorAll('.poi-filters .poi-btn.active').forEach(btn => { const category = btn.onclick.toString().match(/'([^']+)'/)[1]; if (poiLayers[category]) { tripMap.addLayer(poiLayers[category]); } });
+            const carButton = document.querySelector('.modes .mode-btn');
+            if (carButton) setMode('Car', carButton);
+        })();
+
+        function expandMap() { document.getElementById("map").requestFullscreen(); }
+        document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { document.getElementById("closeMapBtn").style.display = 'none'; } else { document.getElementById("closeMapBtn").style.display = 'block'; } setTimeout(() => { tripMap.invalidateSize() }, 400); });
+        function closeMap() { if (document.fullscreenElement) document.exitFullscreen(); }
+
+        // Inside start-trip(n).html's <script> block
+
+        function startTrip() {
+            if (!selectedMode) {
+                showToast("Please select a travel mode first!", true);
+                return;
+            }
+
+            // Check if route data for the selected mode is available
+            const routeData = routeCoordinates[selectedMode] || routeCoordinates['Car'];
+
+            tripData.mode = selectedMode;
+            tripData.purpose = selectedPurpose;
+
+            // NEW: Save the specific route coordinates to the trip object
+            tripData.route = routeData;
+
+            localStorage.setItem("currentTrip", JSON.stringify(tripData));
+
+            // Redirect to the companion page
+            window.location.href = "companion.html";
+        }
+
+        // NOTE: No need to change setMode, it already selects the routeCoordinates[mode]
+        // The routeCoordinates object is already defined globally in this script.
+        function showToast(message, isError = false) { const toast = document.getElementById("toast-notification"); if (toast) { toast.textContent = message; toast.className = "show"; toast.style.backgroundColor = isError ? "#f44336" : "#4CAF50"; setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 2000); } else { alert(message); } }
+    </script>
+</body>
+
+</html>

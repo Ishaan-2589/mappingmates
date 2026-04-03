@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Start Trip - MappingMates</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        /* CSS for the custom centered notification */
+        #toast-notification {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 20px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 18px;
+            opacity: 0;
+            transition: visibility 0.4s, opacity 0.4s ease-in-out;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        #toast-notification.show {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* Style for the active mode button */
+        .mode-btn.active {
+            background-color: #007bff;
+            color: white;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+
+<body>
+    <div id="bg-map"></div>
+
+    <div class="form-container">
+        <h2 id="welcome"></h2>
+        <p class="subtitle">Welcome to MappingMates</p>
+        <p id="origin">Fetching location...</p>
+        <p id="startTime">Start Time: --:--</p>
+
+        <div class="map-section">
+            <div id="map" onclick="expandMap()"></div>
+            <div class="map-overlay">
+                <button id="closeMapBtn" style="display:none;" onclick="closeMap()">✖</button>
+            </div>
+        </div>
+
+        <h3>Select Mode of Travel</h3>
+        <div class="modes">
+            <button class="mode-btn" onclick="setMode('Car', this)">
+                <i class="fas fa-car"></i> Car
+            </button>
+            <button class="mode-btn" onclick="setMode('Bus', this)">
+                <i class="fas fa-bus"></i> Bus
+            </button>
+            <button class="mode-btn" onclick="setMode('metro', this)">
+                <i class="fas fa-train"></i> Metro
+            </button>
+            <button class="mode-btn" onclick="setMode('Auto', this)">
+                <i class="fas fa-taxi"></i> Auto
+            </button>
+            <button class="mode-btn" onclick="setMode('Bike', this)">
+                <i class="fas fa-motorcycle"></i> Bike
+            </button>
+            <button class="mode-btn" onclick="setMode('Cycle', this)">
+                <i class="fas fa-bicycle"></i> Cycle
+            </button>
+            <button class="mode-btn" onclick="setMode('Walk', this)">
+                <i class="fas fa-walking"></i> Walk
+            </button>
+        </div>
+
+        <button class="primary-btn start-btn" onclick="startTrip()" action="kerala-routes.html">Start Trip</button>
+    </div>
+
+    <div id="toast-notification"></div>
+
+    <script>
+        // --- 1. PROTOTYPE SETUP: STATIC KERALA LOCATION ---
+        const PROTOTYPE_ORIGIN_LAT = 9.9312; // Latitude for Kochi, Kerala
+        const PROTOTYPE_ORIGIN_LON = 76.2673; // Longitude for Kochi, Kerala
+
+        const username = localStorage.getItem('username') || 'User';
+        document.getElementById('welcome').innerText = `Hello, ${username}`;
+
+        const tripData = {};
+        let selectedMode = null;
+        let userMarker = null;
+
+        // Background map setup
+        const bgMap = L.map('bg-map', { zoomControl: false, attributionControl: false }).setView([28.6139, 77.2090], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+        bgMap.dragging.disable();
+        bgMap.scrollWheelZoom.disable();
+        bgMap.doubleClickZoom.disable();
+        bgMap.boxZoom.disable();
+        bgMap.keyboard.disable();
+        bgMap.touchZoom.disable();
+
+
+        // --- 3. INTERACTIVE TRIP MAP SETUP (VISIBLE) ---
+        const tripMap = L.map('map').setView([PROTOTYPE_ORIGIN_LAT, PROTOTYPE_ORIGIN_LON], 15);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(tripMap);
+
+
+        // --- 4. LOCATION & TRIP DATA LOGIC (HARDCODED) ---
+
+        // Set static origin for the prototype
+        document.getElementById("origin").innerText = `Origin (Prototype): ${PROTOTYPE_ORIGIN_LAT}, ${PROTOTYPE_ORIGIN_LON}`;
+        tripData.origin = { lat: PROTOTYPE_ORIGIN_LAT, lon: PROTOTYPE_ORIGIN_LON };
+
+        // Add the marker to the interactive map
+        userMarker = L.marker([PROTOTYPE_ORIGIN_LAT, PROTOTYPE_ORIGIN_LON]).addTo(tripMap).bindPopup("Starting Point (Kochi)").openPopup();
+
+        // Set start time
+        const now = new Date();
+        document.getElementById("startTime").innerText =
+            "Start Time: " + now.toLocaleTimeString();
+        tripData.startTime = now.toISOString();
+
+        // --- 5. FULLSCREEN & INTERACTION LOGIC ---
+
+        function expandMap() {
+            document.getElementById("map").requestFullscreen();
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement) {
+                document.getElementById("closeMapBtn").style.display = 'none';
+            } else {
+                document.getElementById("closeMapBtn").style.display = 'block';
+            }
+            // Critical: Invalidate size after fullscreen change
+            setTimeout(() => { tripMap.invalidateSize() }, 400);
+        });
+
+        function closeMap() {
+            if (document.fullscreenElement) document.exitFullscreen();
+        }
+
+        function setMode(mode, element) {
+            selectedMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+            showToast("Mode set to " + mode);
+        }
+
+        function startTrip() {
+            if (!selectedMode) {
+                showToast("Please select a mode of travel!", true);
+                return;
+            }
+            // Location check is now redundant but kept for logic consistency
+            if (!tripData.origin) {
+                showToast("Error: Trip origin is missing.", true);
+                return;
+            }
+
+            tripData.mode = selectedMode;
+            localStorage.setItem("currentTrip", JSON.stringify(tripData));
+            window.location.href = "companion.html"; // Go to companion page next
+        }
+
+        // Function to show the custom notification
+        function showToast(message, isError = false) {
+            const toast = document.getElementById("toast-notification");
+            if (toast) {
+                toast.textContent = message;
+                toast.className = "show";
+                toast.style.backgroundColor = isError ? "#f44336" : "#4CAF50";
+
+                setTimeout(() => {
+                    toast.className = toast.className.replace("show", "");
+                }, 2000); // 2 seconds
+            } else {
+                alert(message);
+            }
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MappingMates - Companions</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <style>
+    /* ADDED to improve form element consistency */
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      color: #333;
+      margin-top: 10px;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+
+    .form-group select,
+    .form-group input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+
+    /* Styling for the companion boxes */
+    .companion-box {
+      border: 1px solid #ddd;
+      padding: 15px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      background-color: #f9f9f9;
+    }
+
+    .add-companion-btn {
+      /* Uses primary-btn style */
+      background-color: #007bff;
+      border-color: #007bff;
+      margin-top: 10px;
+      width: 100%;
+    }
+
+    /* Style for the action button group at the bottom */
+    .action-buttons {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 30px;
+    }
+
+    .action-buttons button {
+      flex-grow: 1;
+      padding: 12px 10px;
+    }
+
+    .save-companion-btn {
+      background-color: #28a745;
+      border-color: #28a745;
+    }
+
+    .no-companion-btn {
+      background-color: #6c757d;
+      border-color: #6c757d;
+    }
+
+    /* --- Toast Notification Styles ADDED --- */
+    #toast-notification {
+      visibility: hidden;
+      min-width: 250px;
+      background-color: #333;
+      color: #fff;
+      text-align: center;
+      border-radius: 8px;
+      padding: 20px;
+      position: fixed;
+      z-index: 1000;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 18px;
+      opacity: 0;
+      transition: visibility 0.4s, opacity 0.4s ease-in-out;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+    }
+
+    #toast-notification.show {
+      visibility: visible;
+      opacity: 1;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="bg-map"></div>
+
+  <div class="form-container">
+    <h2>Add Your Trip Companions</h2>
+    <p class="subtitle">Provide details of people traveling with you. This data is **optional** but helps in
+      transportation planning.</p>
+
+    <div id="companions-container">
+    </div>
+
+    <button type="button" class="primary-btn add-companion-btn" onclick="addCompanion()">+ Add Another
+      Companion</button>
+
+    <div class="action-buttons">
+      <button type="button" class="primary-btn save-companion-btn" onclick="saveCompanions()">Save Companions &
+        Continue</button>
+      <button type="button" class="primary-btn no-companion-btn" onclick="skipCompanions()">Skip & Continue</button>
+    </div>
+  </div>
+
+  <div id="toast-notification"></div>
+
+  <script>
+    let companionCount = 0;
+    const companions = [];
+
+    // Background map setup (non-interactive)
+    const bgMap = L.map('bg-map', {
+      zoomControl: false,
+      attributionControl: false
+    }).setView([28.6139, 77.2090], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+    bgMap.dragging.disable();
+    bgMap.scrollWheelZoom.disable();
+    bgMap.doubleClickZoom.disable();
+    bgMap.boxZoom.disable();
+    bgMap.keyboard.disable();
+    bgMap.touchZoom.disable();
+
+    // --- Toast Notification Function ADDED ---
+    function showToast(message, isError = false) {
+      const toast = document.getElementById("toast-notification");
+      if (toast) {
+        toast.textContent = message;
+        toast.className = "show";
+        toast.style.backgroundColor = isError ? "#f44336" : "#4CAF50";
+        setTimeout(() => {
+          toast.className = toast.className.replace("show", "");
+        }, 2000);
+      } else {
+        console.warn("Toast element not found.");
+      }
+    }
+
+    // Function to add companion form
+    function addCompanion() {
+      companionCount++;
+      const container = document.getElementById("companions-container");
+
+      const box = document.createElement("div");
+      box.className = "companion-box";
+      box.innerHTML = `
+        <h3>Companion ${companionCount}</h3>
+        
+        <div class="form-group">
+          <label for="relationship-${companionCount}">Relationship</label>
+          <select id="relationship-${companionCount}" placeholder="Select relationship">
+            <option value="select" disabled selected>Select relationship</option>
+            <option value="Spouse">Spouse</option>
+            <option value="Child">Child</option>
+            <option value="Parent">Parent</option>
+            <option value="Friend">Friend</option>
+            <option value="Colleague">Colleague</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="age-${companionCount}">Age Group</label>
+          <select id="age-${companionCount}" placeholder="Select age group">
+            <option value="select" disabled selected>Select age group</option>
+            <option value="Child_0_12">Child (0-12)</option>
+            <option value="Teen_13_19">Teen (13-19)</option>
+            <option value="Adult_20_59">Adult (20-59)</option>
+            <option value="Senior_60_plus">Senior (60+)</option>
+          </select>
+        </div>
+        
+        <div class="form-group">
+          <label for="name-${companionCount}">Name / Nickname (Optional)</label>
+          <input type="text" id="name-${companionCount}" placeholder="e.g., Rahul">
+        </div>
+
+        <div class="form-group">
+          <label for="fulltrip-${companionCount}">Was with you for full trip?</label>
+          <select id="fulltrip-${companionCount}">
+            <option value="Yes">Yes</option>
+            <option value="No">No</option>
+          </select>
+        </div>
+      `;
+      container.appendChild(box);
+    }
+
+    // Call addCompanion once when the page loads to show the first companion form
+    addCompanion();
+
+    // Function to handle saving existing companion data and proceeding
+    function saveCompanions() {
+      companions.length = 0; // clear previous
+      let hasData = false;
+
+      for (let i = 1; i <= companionCount; i++) {
+        const nameElement = document.getElementById(`name-${i}`);
+        const relationshipElement = document.getElementById(`relationship-${i}`);
+        const ageElement = document.getElementById(`age-${i}`);
+        const fulltripElement = document.getElementById(`fulltrip-${i}`);
+
+        // Check if at least the relationship or age has been selected for this box
+        if (relationshipElement.value !== "select" && ageElement.value !== "select") {
+          companions.push({
+            name: nameElement.value.trim() || `Companion ${i}`,
+            relationship: relationshipElement.value,
+            age: ageElement.value,
+            fulltrip: fulltripElement.value
+          });
+          hasData = true;
+        }
+      }
+
+      localStorage.setItem("companions", JSON.stringify(companions));
+
+      if (hasData) {
+        showToast("Companions data saved!"); // Replaced alert()
+      }
+
+      // Delay redirect to allow toast to show, then go to the live map
+      setTimeout(() => {
+        window.location.href = "trip-live.html";
+      }, 500);
+    }
+
+    // NEW FUNCTION: Handle skipping companions
+    function skipCompanions() {
+      // Save an empty array to indicate no companions
+      localStorage.setItem("companions", JSON.stringify([]));
+      showToast("Proceeding without companions."); // Replaced alert()
+
+      // Delay redirect to allow toast to show, then go to the live map
+      setTimeout(() => {
+        window.location.href = "trip-live.html";
+      }, 500);
+    }
+  </script>
+</body>
+
+</html>

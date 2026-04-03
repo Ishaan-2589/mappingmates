@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trip Live - MappingMates</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        /* Base styles from start-trip(n).html, focusing on map visibility */
+        .live-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #fff;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        #live-map {
+            flex-grow: 1;
+            /* Map takes up most space */
+            width: 100%;
+            height: 60vh;
+            /* Set a specific height for the map view */
+            z-index: 5;
+        }
+
+        .controls-panel {
+            padding: 15px;
+            background: white;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+        }
+
+        .poi-filters,
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 10px;
+            justify-content: space-around;
+        }
+
+        .status-bar {
+            background-color: #007bff;
+            color: white;
+            padding: 8px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .poi-btn {
+            background-color: #f0f0f0;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            padding: 8px 15px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .poi-btn.active {
+            background-color: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="live-container">
+        <div class="status-bar" id="trip-status">Trip to Vizhinjam Light House is LIVE!</div>
+        <div id="live-map"></div>
+
+        <div class="controls-panel">
+            <div class="poi-filters">
+                <button class="poi-btn active" onclick="toggleLayer('hotel', this)">🏨 Hotels</button>
+                <button class="poi-btn active" onclick="toggleLayer('restaurant', this)">🍴 Restaurants</button>
+                <button class="poi-btn" onclick="toggleLayer('fuel', this)">⛽ Petrol Pumps</button>
+                <button class="poi-btn" onclick="toggleLayer('toilets', this)">🚻 Washrooms</button>
+            </div>
+
+            <p class="subtitle" style="margin-bottom: 10px;">Stops Recorded: <span id="stopCount">0</span></p>
+
+            <div class="actions">
+                <button class="primary-btn" onclick="logStop()" style="background-color: #f0ad4e; width: 48%;">
+                    📍 Record Stop
+                </button>
+                <button class="primary-btn" onclick="window.location.href='endtrip.html'"
+                    style="background-color: #dc3545; width: 48%;">
+                    🏁 End Trip
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const PROTOTYPE_ORIGIN_LAT = 9.9312;
+        const PROTOTYPE_ORIGIN_LON = 76.2673;
+        const DESTINATION_LAT = 8.3855;
+        const DESTINATION_LON = 77.0125;
+        let tripData = JSON.parse(localStorage.getItem("currentTrip")) || {};
+
+        // Ensure stops array is initialized
+        tripData.stops = tripData.stops || [];
+        document.getElementById('stopCount').innerText = tripData.stops.length;
+
+        // --- Map Setup ---
+        const tripMap = L.map('live-map').setView([9.5, 76.8], 8);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(tripMap);
+
+        // Add markers for Origin and Destination
+        L.marker([PROTOTYPE_ORIGIN_LAT, PROTOTYPE_ORIGIN_LON]).addTo(tripMap).bindPopup("<b>Start: Kochi</b>");
+        L.marker([DESTINATION_LAT, DESTINATION_LON]).addTo(tripMap).bindPopup("<b>Destination: Vizhinjam Lighthouse</b>");
+
+        // Plot Route (using Car route as default visual)
+        const routeCoordinates = {
+            Car: [[9.9312, 76.2673], [9.843, 76.342], [9.752, 76.418], [9.661, 76.494], [9.57, 76.57], [9.479, 76.646], [9.388, 76.722], [9.297, 76.798], [9.206, 76.874], [9.115, 76.95], [9.024, 77.026], [8.933, 77.102], [8.842, 77.178], [8.751, 77.254], [8.66, 77.33], [8.569, 77.406], [8.478, 77.482], [8.387, 77.558], [8.3855, 77.0125]]
+        };
+        const activeRoute = tripData.route || routeCoordinates.Car;
+        L.polyline(activeRoute, { color: '#007bff', weight: 5, opacity: 0.8 }).addTo(tripMap);
+        tripMap.fitBounds(L.latLngBounds(activeRoute));
+
+        // --- Stop Logging Function (Moved from homepage) ---
+        function logStop() {
+            const stopId = tripData.stops.length + 1;
+
+            // Simulating stop location and duration
+            const stopLat = (Math.random() * (9.9 - 8.3) + 8.3).toFixed(4);
+            const stopLon = (Math.random() * (77.5 - 76.2) + 76.2).toFixed(4);
+            const durationMinutes = Math.floor(Math.random() * 60) + 5;
+
+            const stopTime = new Date().toLocaleTimeString();
+            const inferredPurposes = ["Restaurant/Food", "Washroom Break", "Fuel/Gas", "Rest Area/Sleep"];
+            const inferredPurpose = inferredPurposes[Math.floor(Math.random() * inferredPurposes.length)];
+
+            const userPurpose = prompt(
+                `Stop ${stopId} recorded at ${stopTime} for approx. ${durationMinutes} minutes.\n` +
+                `Inferred purpose: ${inferredPurpose}.\n\n` +
+                `Confirm or enter the actual purpose (e.g., "Lunch"):`
+            );
+
+            if (userPurpose !== null) {
+                const stopDetails = {
+                    id: stopId,
+                    lat: parseFloat(stopLat),
+                    lon: parseFloat(stopLon),
+                    duration: durationMinutes,
+                    time: new Date().toISOString(),
+                    purpose: userPurpose.trim() || inferredPurpose
+                };
+
+                tripData.stops.push(stopDetails);
+                localStorage.setItem("currentTrip", JSON.stringify(tripData));
+                document.getElementById('stopCount').innerText = tripData.stops.length;
+                alert(`Stop ${stopId} logged: ${stopDetails.purpose}`);
+
+                // OPTIONAL: Plot the new stop marker on the live map
+                L.marker([stopDetails.lat, stopDetails.lon], {
+                    icon: L.divIcon({ html: `<i class="fas fa-flag" style="color: orange; font-size: 24px;"></i>`, className: 'custom-div-icon', iconSize: [24, 24], iconAnchor: [12, 24] })
+                }).addTo(tripMap).bindPopup(`Stop ${stopId}: ${stopDetails.purpose}`);
+            }
+        }
+
+        // --- POI Layer Logic (Simplified from start-trip(n).html) ---
+        const allPoiData = [
+            { name: "Grand Hyatt Kochi", lat: 9.9806, lon: 76.3075, category: "hotel" }, { name: "The Leela Kovalam, Trivandrum", lat: 8.4233, lon: 76.9749, category: "hotel" }, { name: "Paragon Restaurant, Kochi", lat: 10.0264, lon: 76.3082, category: "restaurant" }, { name: "Villa Maya, Trivandrum", lat: 8.4842, lon: 76.9405, category: "restaurant" }, { name: "Indian Oil Petrol Pump, Aroor", lat: 9.8732, lon: 76.3195, category: "fuel" }, { name: "Public Toilet, Alappuzha Beach", lat: 9.4950, lon: 76.3218, category: "toilets" }
+        ];
+        const poiIcons = { hotel: L.divIcon({ html: `<i class="fas fa-hotel" style="color: #D63230; font-size: 24px;"></i>`, className: 'custom-div-icon', iconSize: [30, 42], iconAnchor: [15, 42] }), restaurant: L.divIcon({ html: `<i class="fas fa-utensils" style="color: #007A33; font-size: 24px;"></i>`, className: 'custom-div-icon', iconSize: [30, 42], iconAnchor: [15, 42] }), fuel: L.divIcon({ html: `<i class="fas fa-gas-pump" style="color: #003366; font-size: 24px;"></i>`, className: 'custom-div-icon', iconSize: [30, 42], iconAnchor: [15, 42] }), toilets: L.divIcon({ html: `<i class="fas fa-restroom" style="color: #5D3A9B; font-size: 24px;"></i>`, className: 'custom-div-icon', iconSize: [30, 42], iconAnchor: [15, 42] }) };
+        const poiLayers = { hotel: L.layerGroup(), restaurant: L.layerGroup(), fuel: L.layerGroup(), toilets: L.layerGroup() };
+
+        function initPoi() {
+            allPoiData.forEach(poi => { if (poiLayers[poi.category]) { L.marker([poi.lat, poi.lon], { icon: poiIcons[poi.category] }).bindPopup(poi.name).addTo(poiLayers[poi.category]); } });
+            // Add hotel and restaurant by default
+            tripMap.addLayer(poiLayers.hotel);
+            tripMap.addLayer(poiLayers.restaurant);
+        }
+        initPoi();
+
+        function toggleLayer(category, btn) {
+            btn.classList.toggle('active');
+            if (tripMap.hasLayer(poiLayers[category])) {
+                tripMap.removeLayer(poiLayers[category]);
+            } else {
+                tripMap.addLayer(poiLayers[category]);
+            }
+        }
+
+    </script>
+</body>
+
+</html>

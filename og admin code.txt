@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>MappingMates Admin Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f4f4f4;
+    }
+
+    header {
+      background: #2c3e50;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+      font-size: 1.5rem;
+    }
+
+    .container {
+      padding: 20px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      background: white;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    th,
+    td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: center;
+      font-size: 14px;
+      /* Reduced font size for better fit */
+    }
+
+    th {
+      background: #2c3e50;
+      color: white;
+    }
+
+    #map {
+      height: 400px;
+      border-radius: 10px;
+    }
+
+    .data-row:hover {
+      background-color: #f1f1f1;
+      cursor: pointer;
+    }
+
+    /* Custom icon styling for Leaflet markers */
+    .custom-div-icon {
+      background: none;
+      border: none;
+    }
+  </style>
+</head>
+
+<body>
+  <header>📊 MappingMates Admin Dashboard</header>
+  <div class="container">
+    <h2>Collected Trip Data (From Local Storage)</h2>
+    <button onclick="clearAdminData()"
+      style="background-color: #d9534f; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; margin-bottom: 20px;">
+      🗑️ Clear All Data
+    </button>
+    <table id="dataTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Mode</th>
+          <th>Origin</th>
+          <th>Destination</th>
+          <th>Purpose</th>
+          <th>Companions</th>
+          <th>Duration</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <h2>Selected Trip Route</h2>
+    <div id="map"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([10.8505, 76.2711], 8);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    let currentRouteLayer = null;
+    let markers = [];
+
+    // Function to format the trip duration
+    function formatDuration(startTime, endTime) {
+      const start = new Date(startTime);
+      const end = new Date(endTime);
+      const diffMs = end - start;
+      const diffMins = Math.round(diffMs / (1000 * 60));
+      const hours = Math.floor(diffMins / 60);
+      const minutes = diffMins % 60;
+      return `${hours}h ${minutes}m`;
+    }
+
+    // Function to clear data from local storage and refresh the page
+    function clearAdminData() {
+      if (confirm("Are you sure you want to delete ALL trip data? This action cannot be undone.")) {
+        localStorage.removeItem("allTrips");
+        loadAdminData();
+        map.setView([10.8505, 76.2711], 8);
+
+        if (currentRouteLayer) map.removeLayer(currentRouteLayer);
+        markers.forEach(m => map.removeLayer(m));
+        markers = [];
+        alert("All trip data cleared successfully.");
+      }
+    }
+
+    // Function to plot a single trip on the map
+    function plotTrip(trip) {
+      // Clear previous layers and markers
+      if (currentRouteLayer) map.removeLayer(currentRouteLayer);
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+
+      // Define coordinates (using prototypes for robustness)
+      const originLat = trip.origin?.lat || 9.9312;
+      const originLon = trip.origin?.lon || 76.2673;
+      const destLat = trip.destination?.lat || 8.3855;
+      const destLon = trip.destination?.lon || 77.0125;
+
+      // --- 1. Plot Origin and Destination Markers ---
+      const originMarker = L.marker([originLat, originLon]).addTo(map).bindPopup(`<b>Origin: Kochi</b><br>Mode: ${trip.mode}`);
+      const destMarker = L.marker([destLat, destLon]).addTo(map).bindPopup(`<b>Destination: ${trip.destination.name || 'Vizhinjam'}</b><br>Purpose: ${trip.purpose || 'N/A'}`);
+
+      markers.push(originMarker, destMarker);
+
+      // --- 2. Plot Stops Markers ---
+      if (trip.stops && trip.stops.length > 0) {
+        trip.stops.forEach((stop, index) => {
+          const stopIcon = L.divIcon({
+            // Using fa-coffee as a neutral stop icon
+            html: `<i class="fas fa-coffee" style="color: orange; font-size: 24px;"></i>`,
+            className: 'custom-div-icon',
+            iconSize: [24, 24],
+            iconAnchor: [12, 24]
+          });
+
+          const stopMarker = L.marker([stop.lat, stop.lon], { icon: stopIcon })
+            .addTo(map)
+            .bindPopup(`<b>Stop ${index + 1}</b><br>Purpose: ${stop.purpose}<br>Duration: ${stop.duration} min`);
+          markers.push(stopMarker);
+        });
+      }
+
+      // --- 3. Plot Route Line ---
+      const savedRoutePoints = trip.route;
+
+      let routeColor = '#007bff';
+      if (trip.mode === 'Cycle') {
+        routeColor = '#28a745';
+      } else if (trip.mode === 'Metro') {
+        routeColor = '#dc3545';
+      }
+
+      if (savedRoutePoints && savedRoutePoints.length > 1) {
+        currentRouteLayer = L.polyline(savedRoutePoints, {
+          color: routeColor,
+          weight: 5,
+          opacity: 0.8
+        }).addTo(map);
+
+        // Fit map bounds to show the entire route (including stops)
+        const bounds = L.latLngBounds(savedRoutePoints);
+        markers.forEach(m => bounds.extend(m.getLatLng()));
+        map.fitBounds(bounds);
+      } else {
+        // Fallback for trips without detailed route
+        map.fitBounds(L.latLngBounds([[originLat, originLon], [destLat, destLon]]));
+      }
+    }
+
+    // Main function to load and display data in the table
+    function loadAdminData() {
+      const allTrips = JSON.parse(localStorage.getItem("allTrips")) || [];
+      const tableBody = document.querySelector("#dataTable tbody");
+      tableBody.innerHTML = ''; // Clear existing rows
+
+      allTrips.forEach(trip => {
+        const row = document.createElement('tr');
+        row.className = 'data-row';
+        row.onclick = () => plotTrip(trip);
+
+        const duration = formatDuration(trip.startTime, trip.endTime);
+        const companionsCount = trip.companions ? trip.companions.length : 0;
+        const stopsCount = trip.stops ? trip.stops.length : 0;
+
+        const companionsSummary = companionsCount > 0
+          ? `${companionsCount} people`
+          : 'None';
+
+        const destinationDisplay = trip.destination?.name || 'Vizhinjam Lighthouse';
+
+        row.innerHTML = `
+                    <td>${trip.id}</td>
+                    <td>${trip.mode}</td>
+                    <td>Kochi</td>
+                    <td>${destinationDisplay}</td>
+                    <td>${trip.purpose || 'N/A'}</td>
+                    <td>${companionsSummary} (${stopsCount} stops)</td> 
+                    <td>${duration}</td>
+                `;
+        tableBody.appendChild(row);
+      });
+
+      // Plot the last trip by default
+      if (allTrips.length > 0) {
+        plotTrip(allTrips[allTrips.length - 1]);
+      } else {
+        map.setView([10.8505, 76.2711], 8);
+      }
+    }
+
+    // Initial load
+    loadAdminData();
+  </script>
+</body>
+
+</html>

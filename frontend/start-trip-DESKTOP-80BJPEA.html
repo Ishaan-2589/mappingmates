@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Start Trip - MappingMates</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        #toast-notification {
+            visibility: hidden; min-width: 250px; background-color: #333;
+            color: #fff; text-align: center; border-radius: 8px;
+            padding: 20px; position: fixed; z-index: 1000;
+            left: 50%; top: 50%; transform: translate(-50%, -50%);
+            font-size: 18px; opacity: 0;
+            transition: visibility 0.4s, opacity 0.4s ease-in-out;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        #toast-notification.show { visibility: visible; opacity: 1; }
+        .mode-btn.active { background-color: #007bff; color: white; transform: scale(1.05); }
+        .city-label { background-color: white; border: 1px solid #ccc; border-radius: 4px; padding: 2px 5px; font-size: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+    <div id="bg-map"></div>
+    <div class="form-container">
+        <h2 id="welcome"></h2>
+        <p class="subtitle">Welcome to MappingMates</p>
+        <p id="origin">Fetching location...</p>
+        <p id="startTime">Start Time: --:--</p>
+
+        <div class="map-section">
+            <div id="map"></div>
+        </div>
+        
+        <h3>Select Mode of Travel</h3>
+        <div class="modes">
+            <button class="mode-btn" onclick="setMode('Car', this)"><i class="fas fa-car"></i> Car</button>
+            <button class="mode-btn" onclick="setMode('Bus', this)"><i class="fas fa-bus"></i> Bus</button>
+            <button class="mode-btn" onclick="setMode('Auto', this)"><i class="fas fa-taxi"></i> Auto</button>
+            <button class="mode-btn" onclick="setMode('Bike', this)"><i class="fas fa-motorcycle"></i> Bike</button>
+            <button class="mode-btn" onclick="setMode('Cycle', this)"><i class="fas fa-bicycle"></i> Cycle</button>
+            <button class="mode-btn" onclick="setMode('Walk', this)"><i class="fas fa-walking"></i> Walk</button>
+        </div>
+
+        <button class="primary-btn start-btn" onclick="startTrip()">Start Trip</button>
+    </div>
+    <div id="toast-notification"></div>
+
+    <script>
+        const username = localStorage.getItem('username') || 'User';
+        document.getElementById('welcome').innerText = `Hello, ${username}`;
+        const tripData = {};
+        let selectedMode = null;
+
+        // --- MAP INITIALIZATION AND STYLING ---
+        const southWest = L.latLng(8.0, 75.5);
+        const northEast = L.latLng(12.8, 77.5);
+        const keralaBounds = L.latLngBounds(southWest, northEast);
+
+        const map = L.map('map', {
+            maxBounds: keralaBounds, // Lock view to Kerala
+            minZoom: 8
+        }).setView([10.5, 76.5], 8); // Set initial view to show most of Kerala
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap contributors © CARTO'
+        }).addTo(map);
+
+        // --- KERALA MAP ENHANCEMENTS START ---
+        const cities = {
+            "Thiruvananthapuram": [8.5241, 76.9366], "Kochi": [9.9312, 76.2673],
+            "Kozhikode": [11.2588, 75.7804], "Thrissur": [10.5276, 76.2144],
+            "Alleppey": [9.4981, 76.3388], "Kannur": [11.8745, 75.3704]
+        };
+
+        for (const [name, coords] of Object.entries(cities)) {
+            L.circleMarker(coords, { radius: 5, fillColor: "#007bff", color: "#000", weight: 1, opacity: 1, fillOpacity: 0.8 })
+            .bindTooltip(name, { permanent: true, direction: 'top', offset: [0, -5], className: 'city-label' })
+            .addTo(map);
+        }
+        
+        const routes = [
+            { from: "Thiruvananthapuram", to: "Kochi" }, { from: "Kochi", to: "Thrissur" },
+            { from: "Thrissur", to: "Kozhikode" }, { from: "Kozhikode", to: "Kannur" }
+        ];
+
+        routes.forEach(route => {
+            const latlngs = [cities[route.from], cities[route.to]];
+            L.polyline(latlngs, { color: 'rgba(0, 0, 0, 0.6)', weight: 2, dashArray: '5, 5' }).addTo(map);
+        });
+        // --- KERALA MAP ENHANCEMENTS END ---
+
+        const now = new Date();
+        document.getElementById("startTime").innerText = "Start Time: " + now.toLocaleTimeString();
+        tripData.startTime = now.toISOString();
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lon = pos.coords.longitude;
+                    document.getElementById("origin").innerText = `Your Location: ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+                    tripData.origin = { lat, lon };
+                    
+                    // Add a special marker for the user's current location
+                    L.marker([lat, lon], { title: "Your Location" })
+                        .addTo(map).bindPopup("<b>Your Starting Point</b>").openPopup();
+                    
+                    // Fly to the user's location on the map
+                    map.flyTo([lat, lon], 14);
+                },
+                (err) => {
+                    document.getElementById("origin").innerText = "Location unavailable. Please enable permissions.";
+                    console.error(err);
+                }
+            );
+        }
+        
+        function showToast(message, isError = false) { /* ... Toast function remains the same ... */ }
+        function setMode(mode, element) { /* ... Set mode function remains the same ... */ }
+        function startTrip() { /* ... Start trip function remains the same ... */ }
+
+        // Helper functions (copied from previous version)
+        function showToast(message, isError = false) {
+            const toast = document.getElementById("toast-notification");
+            toast.textContent = message;
+            toast.className = "show";
+            toast.style.backgroundColor = isError ? "#d9534f" : "#4CAF50";
+            setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 2000);
+        }
+        function setMode(mode, element) {
+            selectedMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+            showToast("Mode set to " + mode);
+        }
+        function startTrip() {
+            if (!selectedMode) {
+                showToast("Please select a mode of travel!", true); return;
+            }
+            if (!tripData.origin) {
+                showToast("Cannot find your location. Please enable permissions.", true); return;
+            }
+            tripData.mode = selectedMode;
+            localStorage.setItem("currentTrip", JSON.stringify(tripData));
+            window.location.href = "companion.html";
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MappingMates - Home</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        /* --- Styles for the Welcome Animation --- */
+        #welcome-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #ffffff;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s 0.5s ease-out;
+            /* Delay opacity transition */
+        }
+
+        #welcome-video {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            object-fit: cover;
+            /* This transition is key for the smooth movement */
+            transition: transform 0.8s cubic-bezier(0.5, 0, 0.2, 1);
+        }
+
+        #welcome-user-text {
+            color: #333;
+            font-size: 1.5em;
+            margin-top: 20px;
+            opacity: 1;
+            transition: opacity 0.4s ease-out;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="welcome-overlay">
+        <video id="welcome-video" autoplay loop muted playsinline>
+            <source src="images/animation.mp4" type="video/mp4">
+        </video>
+        <h1 id="welcome-user-text"></h1>
+    </div>
+
+    <div id="bg-map"></div>
+
+    <div class="form-container homepage-container">
+        <div class="header-section">
+            <div class="welcome-info">
+                <h2 id="welcome-message">Namaskaram, User</h2>
+                <p class="subtitle">Welcome to MappingMates</p>
+            </div>
+            <div class="profile-icon">
+                <img src="images/pfp.jpg" alt="Profile" />
+            </div>
+        </div>
+
+        <div class="search-bar">
+            <i class="fas fa-search"></i> <input type="text" placeholder="Search" /> <i class="fas fa-microphone"></i>
+        </div>
+
+        <h3 class="section-title">Select your next trip</h3>
+        <div class="location-tabs">
+            <button class="tab-btn">Kovalam</button> <button class="tab-btn">Kochi</button>
+            <button class="tab-btn">Trivandrum</button> <button class="tab-btn">Alleppey</button>
+        </div>
+
+        <div class="places-carousel">
+            <div class="place-card" style="background-image: url('images/locations/vizhinjam-lighthouse.jpg');">
+                <div class="card-overlay">
+                    <i class="far fa-heart heart-icon"></i>
+                    <h3>Vizhinjam Light House</h3>
+                    <p>Kovalam</p>
+                    <div class="rating"><i class="fas fa-star"></i> 4.6 (143 reviews)</div>
+                    <button class="see-more-btn" onclick="window.location.href='start-trip(n).html'">See more <i
+                            class="fas fa-arrow-right"></i></button>
+                </div>
+            </div>
+            <div class="place-card" style="background-image: url('images/locations/Athirapally_Falls.jpg');">
+                <div class="card-overlay">
+                    <i class="far fa-heart heart-icon"></i>
+                    <h3>Athirappilly Waterfalls</h3>
+                    <p>Chalakudy</p>
+                    <div class="rating"><i class="fas fa-star"></i> 4.8 (210 reviews)</div>
+                    <button class="see-more-btn" onclick="window.location.href='start-trip(n).html'">See more <i
+                            class="fas fa-arrow-right"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Animation Logic (Kept) ---
+        window.addEventListener('load', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const showWelcome = urlParams.get('show_welcome');
+            const overlay = document.getElementById('welcome-overlay');
+
+            if (showWelcome) {
+                const video = document.getElementById('welcome-video');
+                const welcomeText = document.getElementById('welcome-user-text');
+                const profileIcon = document.querySelector('.profile-icon');
+
+                profileIcon.style.visibility = 'hidden';
+
+                const username = localStorage.getItem('username') || 'User';
+                welcomeText.innerText = `Namaskaram, ${username}`;
+
+                setTimeout(() => {
+                    const targetRect = profileIcon.getBoundingClientRect();
+                    const videoRect = video.getBoundingClientRect();
+                    const scale = targetRect.width / videoRect.width;
+                    const translateX = targetRect.left - videoRect.left + (targetRect.width - videoRect.width) / 2;
+                    const translateY = targetRect.top - videoRect.top + (targetRect.height - videoRect.height) / 2;
+
+                    video.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+                    overlay.style.opacity = '0';
+                    welcomeText.style.opacity = '0';
+
+                    video.addEventListener('transitionend', () => {
+                        overlay.style.display = 'none';
+                        profileIcon.style.visibility = 'visible';
+                    }, { once: true });
+
+                }, 3000);
+            } else {
+                overlay.style.display = 'none';
+            }
+        });
+
+        // Original homepage script
+        const username = localStorage.getItem('username') || 'User';
+        document.getElementById('welcome-message').innerText = `Namaskaram, ${username}`;
+
+        const bgMap = L.map('bg-map', { zoomControl: false, attributionControl: false }).setView([10.8505, 76.2711], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+        bgMap.dragging.disable(); bgMap.scrollWheelZoom.disable(); bgMap.doubleClickZoom.disable();
+        bgMap.boxZoom.disable(); bgMap.keyboard.disable(); bgMap.touchZoom.disable();
+    </script>
+</body>
+
+</html>

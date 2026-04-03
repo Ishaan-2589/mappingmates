@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>End Trip - MappingMates</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        #toast-notification {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 20px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 18px;
+            opacity: 0;
+            transition: visibility 0.4s, opacity 0.4s ease-in-out;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        #toast-notification.show {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="bg-map"></div>
+
+    <div class="form-container">
+        <h2>End Trip</h2>
+        <p class="subtitle">Please confirm the trip details and save</p>
+
+        <div class="trip-summary">
+            <p id="origin">Origin: --</p>
+            <p id="startTime">Start Time: --</p>
+            <p id="mode">Mode: --</p>
+            <p id="destination">Destination: --</p>
+            <p id="endTime">End Time: --</p>
+            <p id="purpose">Purpose: --</p>
+            <p id="companions-count">Companions: --</p>
+            <p id="stop-summary" style="font-weight: bold; color: #f0ad4e;">Stops Recorded: --</p>
+        </div>
+
+        <button onclick="saveTrip()" class="save-btn">Save Trip</button>
+    </div>
+
+    <div id="toast-notification"></div>
+
+    <script>
+        // Prototype Destination from start-trip(n).html
+        const PROTOTYPE_DESTINATION_LAT = 8.3855;
+        const PROTOTYPE_DESTINATION_LON = 77.0125;
+        const DESTINATION_NAME = "Vizhinjam Lighthouse";
+
+        // Initialize tripData, ensuring 'stops' is present (even if empty)
+        let tripData = JSON.parse(localStorage.getItem("currentTrip")) || { stops: [] };
+        tripData.stops = tripData.stops || []; // Ensure stops array exists
+
+        // --- Toast Notification Function ADDED ---
+        function showToast(message, isError = false) {
+            const toast = document.getElementById("toast-notification");
+            if (toast) {
+                toast.textContent = message;
+                toast.className = "show";
+                toast.style.backgroundColor = isError ? "#f44336" : "#4CAF50";
+                setTimeout(() => {
+                    toast.className = toast.className.replace("show", "");
+                }, 2000);
+            }
+        }
+
+        // Background map setup (Non-interactive)
+        const bgMap = L.map('bg-map', { zoomControl: false, attributionControl: false }).setView([10.8505, 76.2711], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(bgMap);
+        bgMap.dragging.disable();
+        bgMap.scrollWheelZoom.disable();
+        bgMap.doubleClickZoom.disable();
+        bgMap.boxZoom.disable();
+        bgMap.keyboard.disable();
+        bgMap.touchZoom.disable();
+
+        // Fill in saved trip details
+        document.getElementById("origin").innerText = "Origin: Kochi";
+        document.getElementById("startTime").innerText = "Start Time: " +
+            (tripData.startTime ? new Date(tripData.startTime).toLocaleTimeString() : "--");
+        document.getElementById("mode").innerText = "Mode: " + (tripData.mode || "--");
+        document.getElementById("destination").innerText = `Destination: ${DESTINATION_NAME} (${PROTOTYPE_DESTINATION_LAT}, ${PROTOTYPE_DESTINATION_LON})`;
+        document.getElementById("purpose").innerText = "Purpose: " + (tripData.purpose || "Not Specified");
+
+        const companions = JSON.parse(localStorage.getItem("companions")) || [];
+        document.getElementById("companions-count").innerText = "Companions: " + (companions.length > 0 ? companions.length : "None");
+
+        // Display stop count collected on trip-live.html
+        document.getElementById("stop-summary").innerText = `Stops Recorded: ${tripData.stops.length}`;
+
+
+        // Finalize Destination in tripData (using prototype for now)
+        tripData.destination = { lat: PROTOTYPE_DESTINATION_LAT, lon: PROTOTYPE_DESTINATION_LON, name: DESTINATION_NAME };
+
+        // Capture End Time
+        const now = new Date();
+        document.getElementById("endTime").innerText = "End Time: " + now.toLocaleTimeString();
+        tripData.endTime = now.toISOString();
+
+        // REMOVED: logStop() function
+
+        // Save Trip and redirect to Summary
+        function saveTrip() {
+            // Fetch companions and attach them (even if empty)
+            const companions = JSON.parse(localStorage.getItem("companions")) || [];
+            tripData.companions = companions; // Attach stops and companions
+
+            let allTrips = JSON.parse(localStorage.getItem("allTrips")) || [];
+
+            // Add a unique ID for the admin page
+            tripData.id = Date.now();
+
+            allTrips.push(tripData);
+
+            // Save the complete trip object to the master list
+            localStorage.setItem("allTrips", JSON.stringify(allTrips));
+
+            // Save the final trip object to be displayed on the summary page
+            localStorage.setItem("finalTripSummary", JSON.stringify(tripData));
+
+            // Clear temporary trip data
+            localStorage.removeItem("currentTrip");
+            localStorage.removeItem("companions");
+
+            showToast("Trip data collected! Reviewing summary...");
+            setTimeout(() => {
+                window.location.href = "summary.html";
+            }, 1000);
+        }
+    </script>
+</body>
+
+</html>
